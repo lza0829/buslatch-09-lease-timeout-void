@@ -78,6 +78,12 @@ def 演示复位(c) -> dict:
     初始化(c)
     for t in ("冲突账", "会话廊", "租约簿", "外设册", "总线台", "板卡册"):
         c.execute(f"DELETE FROM {t}")
+    # 超时湾专属账同批清（表可能尚未建，忽略即无账）。
+    try:
+        c.execute("DELETE FROM 作废账")
+        c.execute("DELETE FROM 续租账")
+    except Exception:
+        pass
     ts = 现在()
     c.execute("INSERT INTO 板卡册(板号,名,入册时) VALUES(?,?,?)", ("板甲", "主控板甲", ts))
     c.execute("INSERT INTO 板卡册(板号,名,入册时) VALUES(?,?,?)", ("板乙", "扩展板乙", ts))

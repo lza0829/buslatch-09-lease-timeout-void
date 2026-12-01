@@ -2,7 +2,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
 from app.db import 连接
-from app.modules import 总线外设闩
+from app.modules import 总线外设闩, 租约超时作废
 
 api = APIRouter()
 
@@ -137,5 +137,87 @@ def 总线验():
     c = 连接()
     try:
         return 总线外设闩.核证(c)
+    finally:
+        c.close()
+
+
+# ---------- 租约超时作废（同票超时臂） ----------
+
+@api.get("/超时湾")
+def 超时湾():
+    """超时灯与占用态分列；剩余毫秒仅供前端倒计时动画，不入账。"""
+    c = 连接()
+    try:
+        return 租约超时作废.台面(c)
+    finally:
+        c.close()
+
+
+@api.post("/超时/扫描")
+def 超时扫描():
+    c = 连接()
+    try:
+        return 租约超时作废.扫描超时(c)
+    except 租约超时作废.闩异常 as e:
+        raise HTTPException(409, str(e)) from e
+    except 总线外设闩.闩异常 as e:
+        raise HTTPException(409, str(e)) from e
+    finally:
+        c.close()
+
+
+class 续租入(BaseModel):
+    租约号: str
+    会话号: str = ""
+
+
+@api.post("/租约/续租")
+def 租约续租(body: 续租入):
+    c = 连接()
+    try:
+        return 租约超时作废.续租(c, body.租约号, 会话号=body.会话号 or None)
+    except (租约超时作废.闩异常, 总线外设闩.闩异常) as e:
+        raise HTTPException(409, str(e)) from e
+    finally:
+        c.close()
+
+
+@api.get("/作废账")
+def 作废账():
+    c = 连接()
+    try:
+        return 租约超时作废.作废账列表(c)
+    finally:
+        c.close()
+
+
+@api.get("/作废账/{lease_id}")
+def 作废回翻(lease_id: str):
+    """按租约号回翻（路径参数须 ASCII：Starlette 不支持中文参数名）。"""
+    c = 连接()
+    try:
+        r = 租约超时作废.按租约回翻(c, lease_id)
+    finally:
+        c.close()
+    if r is None:
+        raise HTTPException(404, "无作废证据")
+    return r
+
+
+@api.get("/超时/占用读")
+def 超时占用读():
+    """撕证后再读占用：整拒。"""
+    c = 连接()
+    try:
+        return 租约超时作废.占用读(c)
+    finally:
+        c.close()
+
+
+@api.get("/超时/核证")
+def 超时核证():
+    c = 连接()
+    try:
+        return 租约超时作废.核证(c)
     finally:
         c.close()
